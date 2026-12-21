@@ -8,7 +8,6 @@ COPY src ./src
 RUN uv sync --locked
 
 RUN useradd --create-home app && mkdir /data && chown app /data
-USER app
 
 ENV EXCEL_FILES_PATH=/data EXCEL_MCP_HOST=0.0.0.0
 EXPOSE 8017
