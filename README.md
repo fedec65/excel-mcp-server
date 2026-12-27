@@ -182,6 +182,15 @@ EXCEL_MCP_AUTH_TOKEN=change-me uvx excel-mcp-server streamable-http --host 0.0.0
 Clients then send `Authorization: Bearer change-me`. Put a TLS-terminating reverse proxy in
 front of it for use across networks.
 
+### Multi-tenant workspaces
+
+Set `EXCEL_MCP_MULTI_TENANT=1` on Streamable HTTP to require a canonical UUID in the
+`X-BCC-Tenant-ID` request header. Each request then has access only to
+`<allow-dir>/<tenant_uuid>`; tenant directories are created automatically. Absolute paths are
+accepted only inside the current tenant directory, and the existing traversal and symlink checks
+apply to every tool. The header must come from the trusted authenticated API, not from tool
+arguments. Stdio and HTTP without this option keep the existing single-workspace behavior.
+
 ### Docker
 
 ```bash
@@ -205,6 +214,7 @@ docker run -p 8017:8017 -v "$PWD/workbooks:/data" -e EXCEL_MCP_AUTH_TOKEN=change
 | `--host HOST` | `EXCEL_MCP_HOST` | `127.0.0.1` | HTTP listen address |
 | `--port PORT` | `EXCEL_MCP_PORT` | `8017` | HTTP port |
 | | `EXCEL_MCP_AUTH_TOKEN` | none | Bearer token required on HTTP requests |
+| | `EXCEL_MCP_MULTI_TENANT=1` | off | Require `X-BCC-Tenant-ID` on HTTP and confine files to a directory per tenant |
 | `--allow-unauthenticated` | | off | Allow a non-local `--host` without a token |
 
 ## Tools

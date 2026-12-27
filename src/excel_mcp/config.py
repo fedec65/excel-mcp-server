@@ -30,6 +30,7 @@ class Limits:
 @dataclass(frozen=True)
 class Settings:
     allowed_dirs: list[Path] = field(default_factory=list)
+    multi_tenant: bool = False
     read_only: bool = False
     allow_vba_write: bool = False
     # Names of the tool areas to offer besides the core tools; None offers every tool.

@@ -42,7 +42,7 @@ TOOL_MODULES = (
 
 def create_server(settings: Settings) -> MCPServer:
     only = tool_names(settings.tool_areas)
-    paths = PathPolicy(settings.allowed_dirs)
+    paths = PathPolicy(settings.allowed_dirs, tenant_scoped=settings.multi_tenant)
     workspace = Workspace(paths, settings.limits, allow_macro_workbooks=settings.allow_vba_write)
     server = MCPServer(
         "excel-mcp-server",
@@ -62,7 +62,12 @@ def create_server(settings: Settings) -> MCPServer:
 
 
 def _instructions(settings: Settings, paths: PathPolicy, only: frozenset[str] | None) -> str:
-    if paths.confined:
+    if settings.multi_tenant:
+        location = (
+            "Workbooks live in a tenant-specific directory; use relative paths, "
+            "such as 'reports/q1.xlsx'."
+        )
+    elif paths.confined:
         location = (
             f"Workbooks live in {paths.allowed_dirs[0]}; use paths relative to it, "
             "such as 'reports/q1.xlsx'."

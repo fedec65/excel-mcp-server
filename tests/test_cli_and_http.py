@@ -1,12 +1,14 @@
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from excel_mcp import cli
-from excel_mcp.config import Limits
-from excel_mcp.server.http import BearerTokenMiddleware, is_loopback
+from excel_mcp.config import Limits, Settings
+from excel_mcp.server import create_server
+from excel_mcp.server.http import BearerTokenMiddleware, build_app, is_loopback
 
 
 def test_http_defaults_to_localhost_and_a_files_directory() -> None:
@@ -116,3 +118,72 @@ async def test_bearer_token_middleware() -> None:
     assert await _request(app, [(b"authorization", b"Bearer wrong")]) == 401
     assert await _request(app, [(b"authorization", b"Bearer secret")]) == 200
     assert await _request(app, [(b"authorization", b"bearer secret")]) == 200
+
+
+TENANT_A = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
+
+def test_multi_tenant_is_http_only_and_opt_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("EXCEL_MCP_MULTI_TENANT", "1")
+    assert cli._settings(cli._parser().parse_args(["streamable-http"])).multi_tenant is True
+    assert cli._settings(cli._parser().parse_args(["stdio"])).multi_tenant is False
+    monkeypatch.delenv("EXCEL_MCP_MULTI_TENANT")
+    assert cli._settings(cli._parser().parse_args(["streamable-http"])).multi_tenant is False
+
+
+def test_multi_tenant_instructions_do_not_need_request_context(tmp_path: Path) -> None:
+    server = create_server(Settings(allowed_dirs=[tmp_path], multi_tenant=True))
+    assert "tenant" in (server.instructions or "").lower()
+
+
+@pytest.mark.anyio
+async def test_tenant_middleware_requires_valid_tenant_and_preserves_bearer_gate(
+    tmp_path: Path,
+) -> None:
+    async def ok_app(scope: Any, receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    server: Any = SimpleNamespace(streamable_http_app=lambda host: ok_app)
+    app = build_app(server, "127.0.0.1", "secret", [tmp_path])
+
+    assert await _request(app, [(b"authorization", b"Bearer secret")]) == 400
+    assert (
+        await _request(
+            app,
+            [(b"authorization", b"Bearer secret"), (b"x-bcc-tenant-id", b"not-a-uuid")],
+        )
+        == 400
+    )
+    assert await _request(app, [(b"authorization", b"Bearer wrong")]) == 401
+
+    valid_headers = [
+        (b"authorization", b"Bearer secret"),
+        (b"x-bcc-tenant-id", TENANT_A.encode()),
+    ]
+    assert await _request(app, valid_headers) == 200
+    assert (tmp_path / TENANT_A).is_dir()
+
+
+@pytest.mark.anyio
+async def test_tenant_middleware_rejects_a_symlinked_tenant_root(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        (root / TENANT_A).symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks are not available")
+
+    async def ok_app(scope: Any, receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    server: Any = SimpleNamespace(streamable_http_app=lambda host: ok_app)
+    app = build_app(server, "127.0.0.1", "secret", [root])
+    headers = [
+        (b"authorization", b"Bearer secret"),
+        (b"x-bcc-tenant-id", TENANT_A.encode()),
+    ]
+    assert await _request(app, headers) == 500
