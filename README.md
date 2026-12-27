@@ -185,11 +185,14 @@ front of it for use across networks.
 ### Multi-tenant workspaces
 
 Set `EXCEL_MCP_MULTI_TENANT=1` on Streamable HTTP to require a canonical UUID in the
-`X-BCC-Tenant-ID` request header. Each request then has access only to
-`<allow-dir>/<tenant_uuid>`; tenant directories are created automatically. Absolute paths are
-accepted only inside the current tenant directory, and the existing traversal and symlink checks
-apply to every tool. The header must come from the trusted authenticated API, not from tool
-arguments. Stdio and HTTP without this option keep the existing single-workspace behavior.
+`X-BCC-Tenant-ID` request header. `EXCEL_MCP_AUTH_TOKEN` is required in this mode, and each MCP
+session is pinned to its initializing tenant. Each request then has access only to
+`<allow-dir>/<tenant_uuid>`. The primary tenant directory is created automatically; secondary
+allowed directories are used when already provisioned and are not created during initialization.
+Configured base directories must not overlap. Absolute paths are accepted only inside the current
+tenant directory, and the existing traversal and symlink checks apply to every tool. The header must
+come from the trusted authenticated API, not from tool arguments. Stdio and HTTP without this option
+keep the existing single-workspace behavior.
 
 ### Docker
 

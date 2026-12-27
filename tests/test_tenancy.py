@@ -86,3 +86,23 @@ def test_bearer_middleware_rejects_an_empty_configured_token() -> None:
 
     with pytest.raises(ValueError, match="non-empty"):
         BearerTokenMiddleware(app, "")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "a\x00b.xlsx",
+        r"\\?\C:\a.xlsx",
+        r"\\10.255.255.1\share\a.xlsx",
+        "NUL.xlsx",
+        "book.xlsx:stream",
+    ],
+)
+def test_tenant_paths_reuse_all_file_safety_gates(tmp_path: Path, raw: str) -> None:
+    policy = PathPolicy([tmp_path], tenant_scoped=True)
+    token = _set_tenant(TENANT_A)
+    try:
+        with pytest.raises(PathNotAllowedError):
+            policy.resolve(raw)
+    finally:
+        token.var.reset(token)

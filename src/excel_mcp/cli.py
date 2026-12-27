@@ -40,6 +40,8 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     token = os.environ.get("EXCEL_MCP_AUTH_TOKEN") or None
+    if settings.multi_tenant and token is None:
+        sys.exit("EXCEL_MCP_AUTH_TOKEN is required when EXCEL_MCP_MULTI_TENANT=1")
     if not is_loopback(args.host) and token is None and not args.allow_unauthenticated:
         sys.exit(
             f"Refusing to listen on {args.host} without authentication. Set "

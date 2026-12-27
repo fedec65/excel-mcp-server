@@ -107,7 +107,9 @@ def _wait_for_port(port: int) -> None:
 
 async def _call_with_tenant(url: str, tenant_id: str, tool: str, arguments: dict[str, object]):
     async with (
-        create_mcp_http_client(headers={"X-BCC-Tenant-ID": tenant_id}) as http,
+        create_mcp_http_client(
+            headers={"X-BCC-Tenant-ID": tenant_id, "Authorization": "Bearer excel-token"}
+        ) as http,
         streamable_http_client(url, http_client=http) as (read, write),
         ClientSession(read, write) as client,
     ):
@@ -121,6 +123,7 @@ async def test_multi_tenant_streamable_http_isolates_workbooks(tmp_path: Path) -
     port = _free_port()
     env = os.environ.copy()
     env["EXCEL_MCP_MULTI_TENANT"] = "1"
+    env["EXCEL_MCP_AUTH_TOKEN"] = "excel-token"
     env["EXCEL_FILES_PATH"] = str(tmp_path)
     process = subprocess.Popen(
         [sys.executable, "-m", "excel_mcp", "streamable-http", "--port", str(port)],
@@ -149,7 +152,7 @@ async def test_multi_tenant_streamable_http_isolates_workbooks(tmp_path: Path) -
         assert rejected.is_error
         assert "outside" in str(rejected.content)
 
-        async with create_mcp_http_client() as http:
+        async with create_mcp_http_client(headers={"Authorization": "Bearer excel-token"}) as http:
             response = await http.post(
                 url, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
             )
