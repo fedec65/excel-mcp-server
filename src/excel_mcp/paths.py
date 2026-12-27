@@ -3,6 +3,7 @@
 from pathlib import Path, PureWindowsPath
 
 from excel_mcp.errors import PathNotAllowedError
+from excel_mcp.tenancy import current_tenant
 
 EXCEL_SUFFIXES = frozenset({".xlsx", ".xlsm", ".xltx", ".xltm"})
 MACRO_SUFFIXES = frozenset({".xlsm", ".xltm"})
@@ -26,14 +27,24 @@ class PathPolicy:
     Excel extension, so the server can never create or overwrite other files.
     """
 
-    def __init__(self, allowed_dirs: list[Path]) -> None:
-        self.allowed_dirs = [directory.resolve() for directory in allowed_dirs]
-        self._drives = {directory.drive.casefold() for directory in self.allowed_dirs}
+    def __init__(self, allowed_dirs: list[Path], *, tenant_scoped: bool = False) -> None:
+        self._allowed_dirs = [directory.resolve() for directory in allowed_dirs]
+        self.tenant_scoped = tenant_scoped
+        self._drives = {directory.drive.casefold() for directory in self._allowed_dirs}
         self._shares = {drive for drive in self._drives if drive.startswith("\\\\")}
 
     @property
+    def allowed_dirs(self) -> list[Path]:
+        if not self.tenant_scoped:
+            return self._allowed_dirs
+        tenant_id = current_tenant.get()
+        if tenant_id is None:
+            raise PathNotAllowedError("A tenant context is required for file access.")
+        return [(directory / tenant_id).resolve() for directory in self._allowed_dirs]
+
+    @property
     def confined(self) -> bool:
-        return bool(self.allowed_dirs)
+        return bool(self._allowed_dirs)
 
     def resolve(self, raw_path: str) -> Path:
         path = self._resolve(raw_path)

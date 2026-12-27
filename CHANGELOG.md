@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Streamable HTTP can now isolate workspaces by tenant with `EXCEL_MCP_MULTI_TENANT=1` and a
+  validated `X-BCC-Tenant-ID` UUID header. Workbooks and other files are confined to
+  `<allow-dir>/<tenant_uuid>`, while stdio and existing HTTP deployments retain their behavior.
+
 ## [2.5.7] - 2026-12-21
 
 ### Security

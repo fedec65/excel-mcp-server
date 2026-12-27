@@ -40,6 +40,8 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     token = os.environ.get("EXCEL_MCP_AUTH_TOKEN") or None
+    if settings.multi_tenant and token is None:
+        sys.exit("EXCEL_MCP_AUTH_TOKEN is required when EXCEL_MCP_MULTI_TENANT=1")
     if not is_loopback(args.host) and token is None and not args.allow_unauthenticated:
         sys.exit(
             f"Refusing to listen on {args.host} without authentication. Set "
@@ -47,7 +49,13 @@ def main(argv: list[str] | None = None) -> None:
         )
     for directory in settings.allowed_dirs:
         directory.mkdir(parents=True, exist_ok=True)
-    serve(server, args.host, args.port, token)
+    serve(
+        server,
+        args.host,
+        args.port,
+        token,
+        settings.allowed_dirs if settings.multi_tenant else None,
+    )
 
 
 def _log_warning(
@@ -71,6 +79,8 @@ def _settings(args: argparse.Namespace) -> Settings:
         directories = [DEFAULT_HTTP_DIRECTORY]
     return Settings(
         allowed_dirs=[Path(directory).expanduser() for directory in directories],
+        multi_tenant=args.transport == "streamable-http"
+        and os.environ.get("EXCEL_MCP_MULTI_TENANT") == "1",
         read_only=args.read_only or os.environ.get("EXCEL_MCP_READ_ONLY") == "1",
         allow_vba_write=args.allow_vba_write or os.environ.get("EXCEL_MCP_ALLOW_VBA_WRITE") == "1",
         tool_areas=args.tools,
